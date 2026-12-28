@@ -2009,6 +2009,22 @@ button:disabled {
   }
 }
 
+@media (max-width: 768px) {
+  .hero .story-inner {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-visual {
+    min-height: 360px;
+    margin-top: var(--space-3);
+  }
+
+  .hero-character {
+    width: min(100%, 480px);
+    margin-bottom: -12%;
+  }
+}
+
 /* 좁은 화면과 모션 최소화 설정에서는 고정 장면을 평범한 세로 섹션으로 */
 @media (max-width: 768px), (prefers-reduced-motion: reduce) {
   .evidence-constellation {
@@ -2023,20 +2039,6 @@ button:disabled {
 
   .constellation-links path {
     stroke-dashoffset: 0;
-  }
-
-  .hero .story-inner {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-visual {
-    min-height: 360px;
-    margin-top: var(--space-3);
-  }
-
-  .hero-character {
-    width: min(100%, 480px);
-    margin-bottom: -12%;
   }
 
   .hero-orbit-outer {

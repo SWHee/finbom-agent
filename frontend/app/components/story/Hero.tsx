@@ -16,19 +16,19 @@ export function Hero() {
             핀봄
           </p>
           <h1 className="reveal" data-revealed={revealed} style={{ "--i": 1 } as React.CSSProperties}>
-            금융 질문이 어려운 이유는,
+            예금과 적금 질문에
             <br />
-            답보다 <em>근거</em>를 찾기 어렵기 때문입니다.
+            <em>법 조문</em>을 찾아 답합니다.
           </h1>
           <p className="reveal hero-lede" data-revealed={revealed} style={{ "--i": 2 } as React.CSSProperties}>
-            핀봄은 법령과 상품 정보를 확인하고 근거와 함께 설명합니다.
+            핀봄은 법령 네 개와 금융감독원의 상품 공시에서 답을 찾습니다.
           </p>
           <div className="hero-actions reveal" data-revealed={revealed} style={{ "--i": 3 } as React.CSSProperties}>
             <a className="hero-primary" href="#chat">
               바로 상담하기
             </a>
             <a className="scroll-cue" href="#problem">
-              먼저 알아보기
+              답하는 순서 보기
               <ChevronDownIcon />
             </a>
           </div>

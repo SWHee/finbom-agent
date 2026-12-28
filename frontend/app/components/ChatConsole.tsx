@@ -1,87 +1,104 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { BrandLogo } from "./BrandLogo";
-import { Conversation, Turn } from "./Conversation";
-import { EvidencePanel } from "./EvidencePanel";
-import { EvidencePending } from "./EvidencePending";
 import { AlertIcon, ArrowUpIcon, RestartIcon } from "./icons";
-import { AgentResult, Stage, WAITING_MESSAGE, readAgentStream } from "../lib/agent-stream";
+import { AgentResult, readAgentStream, Stage, WAITING_MESSAGE } from "../lib/agent-stream";
 import { createThreadId } from "../lib/thread-id";
-import { getWorkspaceMode } from "../lib/workspace-mode";
+import { mentionedOrder, uniqueArticles } from "../lib/article-links";
+import { ArticleRow, EvidenceRail, RailMode } from "./EvidenceRail";
+import { LinkedAnswer } from "./LinkedAnswer";
 
 const MAX_QUESTION_LENGTH = 500;
-const DEFAULT_WAITING_MESSAGE = "질문을 살펴보고 있어요";
+const SEEDS = [
+  "은행이 파산하면 내 예금은 얼마까지 보호받나요?",
+  "1년 동안 가입할 예금·적금 상품을 비교해 주세요.",
+  "가입 후 마음이 바뀌면 청약을 철회할 수 있나요?",
+];
+
+/** 질문, 답변, 근거를 한 묶음으로 보관. 이전 답변의 근거도 다시 볼 수 있는 이유 */
+type Exchange = { question: string; answer: string; result: AgentResult | null; error: string };
+
+const evidenceOf = (exchange: Exchange) => {
+  const articles = uniqueArticles(exchange.result?.sources ?? []);
+  return { articles, order: mentionedOrder(exchange.answer, articles) };
+};
+
+const hasEvidence = ({ result }: Exchange) =>
+  Boolean(result && (result.sources.length > 0 || result.products.length > 0));
 
 export function ChatConsole() {
   const [threadId, setThreadId] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [draft, setDraft] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
-  const [activeStage, setActiveStage] = useState<Stage | null>(null);
-  const [latestResult, setLatestResult] = useState<AgentResult | null>(null);
-  const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [shown, setShown] = useState(0);
+  const [activeArticle, setActiveArticle] = useState<number | null>(null);
+  const [sheetArticle, setSheetArticle] = useState<number | null>(null);
+  const sheetOpener = useRef<HTMLElement | null>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
 
-  const transcriptRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const message = stage ? WAITING_MESSAGE[stage] : "질문을 살펴보고 있어요";
+  const evidence = useMemo(() => exchanges.map(evidenceOf), [exchanges]);
+  const current = exchanges[shown];
+  const isWaiting = isStreaming && shown === exchanges.length - 1;
+  const mode: RailMode = !current
+    ? "scope"
+    : isWaiting
+      ? "searching"
+      : current.error
+        ? "error"
+        : hasEvidence(current)
+          ? "evidence"
+          : current.result?.tools.length
+            ? "none"
+            : "scope";
 
-  const waitingMessage = activeStage
-    ? WAITING_MESSAGE[activeStage]
-    : DEFAULT_WAITING_MESSAGE;
-
-  // 근거가 실제로 있을 때만 오른쪽 패널을 연다
-  const evidenceResult =
-    latestResult && (latestResult.sources.length > 0 || latestResult.products.length > 0)
-      ? latestResult
-      : null;
-  const workspaceMode = getWorkspaceMode({
-    hasTurns: turns.length > 0,
-    isStreaming,
-    hasEvidence: evidenceResult !== null,
-    hasError: Boolean(error),
-  });
-
-  // thread id는 hydration 불일치를 피해 마운트 뒤에 생성
   useEffect(() => setThreadId(createThreadId()), []);
 
-  // 대화 목록 안에서만 스크롤을 움직여 페이지 스크롤을 끌지 않는다
   useEffect(() => {
-    const transcript = transcriptRef.current;
-    if (!transcript) return;
-    transcript.scrollTo({
-      top: transcript.scrollHeight,
+    transcript.current?.scrollTo({
+      top: transcript.current.scrollHeight,
       behavior: isStreaming ? "auto" : "smooth",
     });
-  }, [turns, isStreaming, error]);
+  }, [exchanges, isStreaming]);
 
-  // 입력 줄 수에 맞춰 높이 조절
   useEffect(() => {
-    const input = inputRef.current;
-    if (!input) return;
-    input.style.height = "auto";
-    input.style.height = `${input.scrollHeight}px`;
+    if (!input.current) return;
+    input.current.style.height = "auto";
+    input.current.style.height = `${input.current.scrollHeight}px`;
   }, [draft]);
 
-  async function runTurn(question: string) {
-    setDraft("");
-    setError("");
-    setIsStreaming(true);
-    setActiveStage(null);
-    setLatestResult(null);
-    setActiveSourceId(null);
-    setTurns((current) => [
-      ...current,
-      { role: "user", content: question },
-      { role: "assistant", content: "" },
-    ]);
+  useEffect(() => {
+    if (sheetArticle === null) return;
+    const close = (event: globalThis.KeyboardEvent) => event.key === "Escape" && closeSheet();
+    addEventListener("keydown", close);
+    return () => removeEventListener("keydown", close);
+  }, [sheetArticle]);
 
-    const updateAnswer = (content: string) =>
-      setTurns((current) => [...current.slice(0, -1), { role: "assistant", content }]);
+  /** 시트를 닫고 눌렀던 조문으로 초점 복귀 */
+  function closeSheet() {
+    setSheetArticle(null);
+    sheetOpener.current?.focus({ preventScroll: true });
+  }
+
+  async function ask(question: string, retry = false) {
+    const kept = retry ? exchanges.slice(0, -1) : exchanges;
+    const update = (patch: Partial<Exchange>) =>
+      setExchanges((all) => [...all.slice(0, -1), { ...all[all.length - 1], ...patch }]);
+
+    setDraft("");
+    setIsStreaming(true);
+    setStage(null);
+    setActiveArticle(null);
+    setSheetArticle(null);
+    setExchanges([...kept, { question, answer: "", result: null, error: "" }]);
+    setShown(kept.length);
 
     let answer = "";
-
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -91,117 +108,164 @@ export function ChatConsole() {
       if (!response.ok) throw new Error(await response.text());
       if (!response.body) throw new Error("스트리밍 응답을 읽을 수 없습니다.");
 
-      for await (const streamEvent of readAgentStream(response.body)) {
-        if (streamEvent.event === "status") setActiveStage(streamEvent.stage);
-
-        if (streamEvent.event === "token") {
-          answer += streamEvent.text;
-          updateAnswer(answer);
-        }
-
-        if (streamEvent.event === "result") {
-          answer = answer || streamEvent.result.answer;
-          setLatestResult(streamEvent.result);
-          updateAnswer(answer);
-        }
-
-        if (streamEvent.event === "error") throw new Error(streamEvent.message);
+      for await (const event of readAgentStream(response.body)) {
+        if (event.event === "status") setStage(event.stage);
+        if (event.event === "token") update({ answer: (answer += event.text) });
+        if (event.event === "result") update({ answer: (answer ||= event.result.answer), result: event.result });
+        if (event.event === "error") throw new Error(event.message);
       }
-
-      if (!answer) throw new Error("답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.");
+      if (!answer) throw new Error("답변을 받지 못했어요.");
     } catch (cause) {
-      setTurns((current) => current.slice(0, -1));
-      setError(cause instanceof Error ? cause.message : "답변을 불러오지 못했습니다.");
+      update({ answer: "", error: cause instanceof Error ? cause.message : "답변을 불러오지 못했습니다." });
     } finally {
       setIsStreaming(false);
-      setActiveStage(null);
+      setStage(null);
     }
-  }
-
-  // 추천 질문은 바로 보내지 않고 입력창을 채워 사용자가 고칠 수 있게 한다
-  function fillDraft(question: string) {
-    setDraft(question);
-    inputRef.current?.focus();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = draft.trim();
-    if (!question || isStreaming || !threadId) return;
-    void runTurn(question);
+    if (question && !isStreaming && threadId) void ask(question);
   }
 
   function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
-    }
+    if (event.key !== "Enter" || event.shiftKey) return;
+    event.preventDefault();
+    event.currentTarget.form?.requestSubmit();
   }
 
-  function startNewThread() {
-    if (isStreaming) return;
+  function restart() {
     setThreadId(createThreadId());
-    setTurns([]);
+    setExchanges([]);
+    setShown(0);
     setDraft("");
-    setError("");
-    setLatestResult(null);
-    setActiveSourceId(null);
+    setActiveArticle(null);
+    setSheetArticle(null);
   }
+
+  const sheet = sheetArticle !== null ? evidence[shown]?.articles[sheetArticle] : undefined;
 
   return (
-    <div className="chat-app">
-      <header className="topbar">
-        <div className="brand">
-          <BrandLogo />
-          <div>
-            <span className="brand-name">핀봄</span>
-            <span className="brand-sub">포키와 함께하는 금융 상담</span>
-          </div>
-        </div>
-
-        <span className="topbar-spacer" />
-
-        <button
-          className="ghost-button"
-          type="button"
-          onClick={startNewThread}
-          disabled={isStreaming}
-        >
+    <div className="counsel-desk">
+      <header className="counsel-bar">
+        <BrandLogo />
+        <p className="counsel-name">
+          <strong>핀봄</strong>
+          <span>예금과 적금 상담</span>
+        </p>
+        <button className="counsel-quiet" type="button" onClick={restart} disabled={isStreaming}>
           <RestartIcon />
           새 상담
         </button>
       </header>
 
-      <main className="workspace" data-workspace-mode={workspaceMode}>
-        <section className="conversation">
-          {/* 토큰 단위로 읽히지 않도록, 진행 상황만 별도 영역에서 알림 */}
+      <div className="counsel-work">
+        <section className="counsel-talk" aria-label="상담">
           <p className="sr-only" role="status">
-            {isStreaming
-              ? waitingMessage
-              : latestResult
-                ? `답변이 도착했어요. 법령 조문 ${latestResult.sources.length}건을 근거로 했습니다.`
-                : ""}
+            {isStreaming ? message : mode === "evidence" ? "답변과 근거가 도착했어요." : ""}
           </p>
 
-          <div className="transcript scroll" ref={transcriptRef}>
-            <div className="transcript-inner">
-              <Conversation
-                turns={turns}
-                isStreaming={isStreaming}
-                waitingMessage={waitingMessage}
-                error={error}
-                onSeedClick={fillDraft}
-                onHoverSource={setActiveSourceId}
-              />
+          <div className="counsel-transcript scroll" ref={transcript}>
+            <div className="counsel-measure">
+              {exchanges.length === 0 && (
+                <div className="counsel-opening">
+                  <h3>질문을 고르거나 직접 적어 주세요.</h3>
+                  <p>답변에 나온 조문 번호를 누르면 그 조문이 열려요.</p>
+                  <ul className="counsel-seeds">
+                    {SEEDS.map((seed) => (
+                      <li key={seed}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraft(seed);
+                            input.current?.focus();
+                          }}
+                        >
+                          {seed}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {exchanges.map((exchange, index) => {
+                const { articles, order } = evidence[index];
+                const isLast = index === exchanges.length - 1;
+                return (
+                  <div className="counsel-exchange" key={index}>
+                    <h3 className="counsel-question">{exchange.question}</h3>
+                    {exchange.error ? (
+                      <div className="counsel-error" role="alert">
+                        <AlertIcon />
+                        <div>
+                          <p>{exchange.error}</p>
+                          {isLast && (
+                            <button className="counsel-quiet" type="button" onClick={() => void ask(exchange.question, true)}>
+                              같은 질문 다시 보내기
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <article className="counsel-answer">
+                        <p className="counsel-speaker">
+                          <BrandLogo variant="avatar" />
+                          포키
+                        </p>
+                        {exchange.answer ? (
+                          <LinkedAnswer
+                            content={exchange.answer}
+                            isStreaming={isLast && isStreaming}
+                            articles={articles}
+                            order={order}
+                            activeArticle={shown === index ? activeArticle : null}
+                            onArticle={(position, open) => {
+                              setShown(index);
+                              setActiveArticle(position);
+                              if (open) {
+                                sheetOpener.current = document.activeElement as HTMLElement;
+                                setSheetArticle(position);
+                              }
+                            }}
+                          />
+                        ) : (
+                          <p className="counsel-pending">{message}</p>
+                        )}
+                        {exchange.result && (
+                          <p className="counsel-foot" data-none={!hasEvidence(exchange)}>
+                            {hasEvidence(exchange) ? (
+                              <button
+                                type="button"
+                                aria-pressed={shown === index}
+                                onClick={() => {
+                                  setShown(index);
+                                  setActiveArticle(null);
+                                }}
+                              >
+                                {shown === index ? "지금 이 답변의 근거가 열려 있어요" : "이 답변의 근거 보기"}
+                              </button>
+                            ) : exchange.result.tools.length > 0 ? (
+                              "근거를 찾지 못했어요"
+                            ) : null}
+                          </p>
+                        )}
+                      </article>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="composer-area">
-            <form className="composer" onSubmit={submit}>
+          <div className="counsel-composer">
+            <form onSubmit={submit}>
               <textarea
-                ref={inputRef}
+                ref={input}
+                name="question"
                 aria-label="상담 질문"
-                placeholder="예금자보호 한도, 청약 철회, 정기예금 금리처럼 궁금한 상황을 적어 주세요."
+                placeholder="예: 은행이 파산하면 예금을 얼마까지 돌려받나요?"
                 value={draft}
                 rows={1}
                 maxLength={MAX_QUESTION_LENGTH}
@@ -209,32 +273,40 @@ export function ChatConsole() {
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={submitOnEnter}
               />
-              <button
-                className="send"
-                type="submit"
-                aria-label="질문 보내기"
-                disabled={!draft.trim() || isStreaming || !threadId}
-              >
+              <button className="counsel-send" type="submit" aria-label="질문 보내기" disabled={!draft.trim() || isStreaming || !threadId}>
                 <ArrowUpIcon />
               </button>
             </form>
-            <div className="composer-hint">
-              <span>Enter 전송 · Shift+Enter 줄바꿈</span>
+            <p className="counsel-hint">
+              <span>Enter로 보내고, Shift+Enter로 줄을 바꿔요</span>
               <span>
                 {draft.length}/{MAX_QUESTION_LENGTH}
               </span>
-            </div>
+            </p>
           </div>
         </section>
 
-        {workspaceMode === "searching" && <EvidencePending message={waitingMessage} />}
-        {evidenceResult && (
-          <EvidencePanel result={evidenceResult} activeSourceId={activeSourceId} />
-        )}
-      </main>
+        <EvidenceRail
+          mode={mode}
+          message={message}
+          question={current?.question ?? ""}
+          result={current?.result ?? null}
+          articles={evidence[shown]?.articles ?? []}
+          order={evidence[shown]?.order ?? []}
+          activeArticle={activeArticle}
+        />
+      </div>
 
-      <footer className="disclaimer">
-        <AlertIcon />
+      {sheet && (
+        <div className="counsel-sheet" role="dialog" aria-label="근거 조문">
+          <ArticleRow article={sheet} number={evidence[shown].order.indexOf(sheetArticle!) + 1} />
+          <button className="counsel-solid" type="button" autoFocus onClick={closeSheet}>
+            닫기
+          </button>
+        </div>
+      )}
+
+      <footer className="counsel-legal">
         본 서비스의 답변과 표시된 법령·공시 정보는 참고용이며, 법적 효력이나 법률·금융
         자문을 제공하지 않습니다. 최신 내용과 실제 가입·보호 여부는 관계 기관과 해당
         금융회사에서 확인해 주세요.
