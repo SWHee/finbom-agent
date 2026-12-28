@@ -13,15 +13,17 @@ export function Hero() {
       <div className="story-inner">
         <div className="hero-copy">
           <p className="reveal hero-eyebrow" data-revealed={revealed} style={{ "--i": 0 } as React.CSSProperties}>
-            핀봄
+            Finbom
           </p>
           <h1 className="reveal" data-revealed={revealed} style={{ "--i": 1 } as React.CSSProperties}>
-            예금과 적금 질문에
+            예금과 적금,
             <br />
-            <em>법 조문</em>을 찾아 답합니다.
+            <em>근거</em>를 보고 결정하세요.
           </h1>
           <p className="reveal hero-lede" data-revealed={revealed} style={{ "--i": 2 } as React.CSSProperties}>
-            핀봄은 법령 네 개와 금융감독원의 상품 공시에서 답을 찾습니다.
+            궁금한 점을 물어보면 포키가 관련 법 조문과
+            <br />
+            금융감독원 공시 금리를 찾아 함께 보여 드려요.
           </p>
           <div className="hero-actions reveal" data-revealed={revealed} style={{ "--i": 3 } as React.CSSProperties}>
             <a className="hero-primary" href="#chat">
@@ -40,7 +42,7 @@ export function Hero() {
           <Image
             className="hero-character"
             src="/brand/financial-guide-waving-v2.png"
-            alt="금융 질문을 안내하는 핀봄 마스코트 포키"
+            alt="금융 질문을 안내하는 Finbom 마스코트 포키"
             width={1254}
             height={1254}
             loading="eager"

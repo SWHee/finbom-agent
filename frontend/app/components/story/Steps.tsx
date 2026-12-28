@@ -16,7 +16,7 @@ export function Steps() {
         <li>
           <Figure name="settle" theme="dark" label="흩어져 있던 조각들이 하나의 연결로 모이는 그림" />
           <h3>자료를 고릅니다</h3>
-          <p>권리를 물으면 법령을, 금리를 물으면 금융감독원 공시를 찾아요.</p>
+          <p>권리는 법령에서, 금리는 금융감독원 공시에서 찾아요.</p>
         </li>
         <li>
           <LawBook label="색인표를 짚으면 해당 법령이 펼쳐지는 법전" onTab={setTab} />

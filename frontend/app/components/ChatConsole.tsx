@@ -151,7 +151,7 @@ export function ChatConsole() {
       <header className="counsel-bar">
         <BrandLogo />
         <p className="counsel-name">
-          <strong>핀봄</strong>
+          <strong>Finbom</strong>
           <span>예금과 적금 상담</span>
         </p>
         <button className="counsel-quiet" type="button" onClick={restart} disabled={isStreaming}>

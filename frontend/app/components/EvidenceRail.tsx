@@ -40,7 +40,7 @@ function Scope({ searching, message }: { searching: boolean; message: string }) 
   return (
     <div className="counsel-scope">
       <LawBook
-        label="색인표 네 개가 달린 법전. 색인표마다 핀봄이 찾아보는 법령 하나를 뜻합니다."
+        label="색인표 네 개가 달린 법전. 색인표마다 Finbom이 찾아보는 법령 하나를 뜻합니다."
         play={searching}
         openTab={listTab}
         onTab={setReadTab}

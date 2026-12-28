@@ -1,4 +1,4 @@
-/* 핀봄 화면 공통. 상담 화면 배치는 counsel.css */
+/* Finbom 화면 공통. 상담 화면 배치는 counsel.css */
 
 /* --- 토큰 ------------------------------------------------------------ */
 
@@ -44,7 +44,6 @@
   --shadow: 0 16px 48px rgba(0, 0, 0, 0.24), 0 2px 8px rgba(0, 0, 0, 0.16);
 
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --desktop-content-max: 1560px;
   --desktop-story-max: 1120px;
   --desktop-hero-max: 1200px;
   --desktop-hero-title-max: 54px;
@@ -653,8 +652,8 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--fg-dim);
-  font-size: 13px;
+  color: var(--fg-muted);
+  font-size: 14px;
   text-decoration: none;
 }
 
@@ -681,7 +680,7 @@ button:disabled {
 
 .chat-intro {
   width: 100%;
-  max-width: var(--desktop-content-max);
+  max-width: var(--desktop-hero-max);
   margin: 0 auto;
 }
 
@@ -713,7 +712,6 @@ button:disabled {
     --space-4: 14px;
     --space-5: 22px;
     --space-6: 29px;
-    --desktop-content-max: 1404px;
     --desktop-story-max: 1008px;
     --desktop-hero-max: 1080px;
     --desktop-hero-title-max: 49px;
@@ -723,10 +721,6 @@ button:disabled {
   .brand-mark {
     width: 34px;
     height: 34px;
-  }
-
-  .scroll-cue {
-    font-size: 12px;
   }
 
   .chat-intro p {
