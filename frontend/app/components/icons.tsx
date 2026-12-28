@@ -62,14 +62,6 @@ export function ChevronDownIcon({ className }: IconProps) {
   );
 }
 
-export function ArrowRightIcon({ className }: IconProps) {
-  return (
-    <Stroke className={className}>
-      <path d="M5 12h14m-7-7 7 7-7 7" />
-    </Stroke>
-  );
-}
-
 export function RestartIcon({ className }: IconProps) {
   return (
     <Stroke className={className}>

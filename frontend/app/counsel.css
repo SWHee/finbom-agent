@@ -58,7 +58,7 @@
   --color-error: oklch(48% 0.164 29); --color-error-soft: oklch(95.5% 0.016 22);
   --hairline-plate: var(--color-paper-2); --hairline-hi: var(--color-source); --hairline-edge: oklch(60% 0.04 250); --hairline-mid: oklch(74% 0.03 250); --hairline-lo: oklch(85% 0.02 250);
 
-  /* 기존 상품 비교 컴포넌트가 읽는 이름 */
+  /* globals.css의 답변 표와 상품 비교가 읽는 이름 */
   --surface: var(--color-paper-2); --surface-2: var(--color-paper-3); --line: var(--color-rule); --line-strong: var(--color-field);
   --fg: var(--color-ink); --fg-muted: var(--color-ink-2); --fg-dim: var(--color-muted);
   --brand: var(--color-accent); --brand-soft: var(--color-paper-3); --accent: var(--color-source); --accent-soft: var(--color-source-soft);
@@ -166,10 +166,7 @@
 .counsel-others summary { color: var(--color-ink-2); }
 .counsel-others ul { display: grid; gap: var(--space-xs); margin-top: var(--space-xs); list-style: none; font-size: var(--text-sm); }
 
-/* 상품 비교는 기존 컴포넌트를 껍데기 없이 재사용 */
-.counsel-products .evidence { overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; animation: none; }
-.counsel-products .evidence-head { display: none; }
-.counsel-products .evidence-body { padding: 0; overflow: visible; }
+/* 상품 비교 */
 .counsel-products .card { padding: var(--space-md) 0; border: 0; border-top: 1px solid var(--color-rule); border-radius: 0; background: transparent; box-shadow: none; }
 
 .counsel-sheet { display: none; }

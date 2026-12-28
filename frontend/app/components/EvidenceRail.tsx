@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { EvidencePanel } from "./EvidencePanel";
+import { ProductComparison } from "./ProductComparison";
 import { AgentResult, Source } from "../lib/agent-stream";
 import { Figure } from "./figures/Figure";
 import { LawBook } from "./figures/LawBook";
@@ -136,11 +136,7 @@ export function EvidenceRail({ mode, message, question, result, articles, order,
                 </ul>
               </details>
             )}
-            {result.products.length > 0 && (
-              <div className="counsel-products">
-                <EvidencePanel result={{ ...result, sources: [] }} activeSourceId={null} />
-              </div>
-            )}
+            {result.products.length > 0 && <ProductComparison products={result.products} />}
           </>
         )}
       </div>

@@ -11,7 +11,6 @@ test("데스크톱에서는 전역 확대 대신 전용 밀도 규칙을 사용�
 
   assert.ok(desktopDensity, "1001px 이상 데스크톱 밀도 규칙 필요");
   assert.match(desktopDensity, /--space-6:\s*29px/);
-  assert.match(desktopDensity, /--evidence-width:\s*342px/);
   assert.doesNotMatch(desktopDensity, /\bzoom\s*:/);
   assert.doesNotMatch(desktopDensity, /transform:\s*scale\(0\.9\)/);
 });
